@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.5.0
+
+- **The vendored policy-client bundle publishes V6.** It registers V6
+  application manifests for source publication beside V5, so
+  `acurast-app.yml` and `artifact-pin-attest` accept a V6 source document;
+  V7 stays refused. The server still decides when V6 is accepted
+  (BKLG-20261123-i021).
+
+- The bundle is the V6 native-health release: native image ingress needs an
+  HTTP readiness probe, and an `exec` probe is refused while a TCP probe is
+  accepted (BKLG-20261126-jxd4). Bundle source digest
+  `sha256:4f5cba9d543ac34938f52d388f0ccbb5b8e1d457536386c6f0459ffd4c65249b`,
+  from liskov-rs `bbb0dbe`. V5 callers are unchanged.
+
 ## v2.4.0
 
 - **Reused IPFS CIDs are verified through PROOF's gateway by default.**
