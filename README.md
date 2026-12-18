@@ -87,10 +87,11 @@ relative non-empty JSON array with no extra keys:
 Each exact target must name the matching Application and be either a V4 unencrypted
 `ipfs_bundle` build manifest or a retained V5 JavaScript source document. The shared
 action mints one OIDC token and posts one artifact per target. V4 requests retain the
-deployed domain and byte shape; V5 requests use
-`proof.liskov.github-source-artifact.v1` with manifest path, CID, and digest only, so
-Liskov resolves repository/ref/workflow/commit authority from verified OIDC plus the
-current source binding. The original single-target inputs and first
+deployed domain and byte shape. V5 requests use
+`proof.liskov.github-source-artifact.v1` with the manifest path, the authored
+document, the CID, and the digest, so a later publish can name the document this
+workflow built. Repository, ref, workflow, and commit authority still come from
+verified OIDC plus the current source binding. The original single-target inputs and first
 `artifact-version-id` output remain compatible.
 
 ### `marketplace-ingest.yml` — catalog OIDC push (ADR-0006 §A1)
@@ -280,8 +281,74 @@ Compose your own job from these (`uses: proof-computer/liskov-github-actions/act
 | `artifact-pin-attest` | JS | OIDC → one or more manifest-bound `POST /api/applications/<id>/artifact-pins/github` calls |
 | `marketplace-ingest` | JS | OIDC → `POST /api/marketplace/ingest` |
 | `runtime-image-upload` | JS | Hash → scoped Tigris upload bound to a V5 source document (`manifest-path`) → fresh-OIDC finalize → publication evidence outputs |
+| `policy-publish` | JS | Read the checkout source document → dry-run → publish with the dry run's pointer fence |
 | `cargo-runtime-image-build` | composite + Python | Safely overlay one static AArch64 binary and emit a normalized helperless-rootfs-derived `tar.xz` |
 | `source-assurance` | composite + Python | Verify a committed pnpm or Cargo CycloneDX SBOM → relative `sbom-path` and git-tree `source-digest` |
+
+## Publish from your workflow
+
+`policy-publish` is a step in the caller's own workflow. It is not a reusable
+workflow: inside one, GitHub sets `job_workflow_ref` to the reusable workflow,
+and Liskov requires that claim to equal the workflow bound on the application.
+A publish job shipped from this repository would always be refused.
+
+The application's source binding must have workflow publishing turned on. The
+step has to run in that bound workflow. It reads `manifest-path` from the
+checkout and refuses locally, sending nothing, when the file is not JSON, its
+`applicationId` differs from `application-id`, or `release.mode` is not
+`source`. Otherwise it mints a GitHub OIDC token for audience
+`liskov-policy-publish` and dry-runs
+`POST /api/applications/{application-id}/policy-versions/github`, then mints a
+fresh token and posts again with `dryRun: false` and the dry run's
+`expectedActivePointerVersion`. Set `dry-run-only: true` to stop after the dry
+run. A refusal fails the step with the server's `error` and `reason`. The
+token is masked and is never written to the log or the step summary.
+
+A merge to a bound ref then becomes a production release. Branch protection
+on that ref is the release gate.
+
+The build job is in the same workflow. Checkout the built commit, then pass
+that job's artifact digest: `cargo-runtime-image.yml` output `artifact-digest`,
+or `acurast-app.yml` output `digest`.
+
+```yaml
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build:
+    uses: proof-computer/liskov-github-actions/.github/workflows/cargo-runtime-image.yml@v2
+    with:
+      application-id: your-application
+      manifest-path: .liskov/your-application.json
+      working-directory: your-application
+      binary-name: your-application
+      install-path: /usr/local/bin/your-application
+      base-image-url: <immutable release asset URL>
+      base-image-sha256: <64 lowercase hexadecimal characters>
+      base-attestation-repository: proof-computer/liskov-runtime-images
+      base-attestation-source-digest: <exact source commit>
+      base-attestation-signer-workflow: proof-computer/liskov-runtime-images/.github/workflows/ci.yml
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.source-commit }}
+      - uses: proof-computer/liskov-github-actions/actions/policy-publish@v2
+        with:
+          application-id: your-application
+          manifest-path: .liskov/your-application.json
+          artifact-digest: ${{ needs.build.outputs.artifact-digest }}
+```
+
+For an `acurast-app.yml` build, pass `needs.build.outputs.digest` as
+`artifact-digest` instead.
 
 ## Versioning
 
@@ -316,7 +383,9 @@ Compose your own job from these (`uses: proof-computer/liskov-github-actions/act
 
 Only **no-spend** (IPFS pin), **OIDC attest/ingest**, and scoped runtime-image upload
 operations are exposed; the spend-capable `ACURAST_MNEMONIC` CLI-upload path is
-intentionally **not** ported. Runtime-image sessions require the exact V5 source
+intentionally **not** ported. `policy-publish` is the opt-in publish of the bound
+source release: it dry-runs first, and a merge to a bound ref is a production
+release only when an admin has turned workflow publishing on. Runtime-image sessions require the exact V5 source
 document under the Application's current source binding, and upload credentials are masked, retained only in memory,
 scoped to one object, and never emitted as outputs. The attest/ingest/upload endpoints
 are gated server-side on repository, ref, workflow, and manifest authority.

@@ -10,7 +10,8 @@ const JS_ACTIONS = [
   "ipfs-pin",
   "artifact-pin-attest",
   "marketplace-ingest",
-  "runtime-image-upload"
+  "runtime-image-upload",
+  "policy-publish"
 ];
 
 for (const action of JS_ACTIONS) {
