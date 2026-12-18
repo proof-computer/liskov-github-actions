@@ -83,6 +83,7 @@ export async function runArtifactPinAttest(
     );
     return {
       target,
+      authoredManifest,
       bindings: artifactPinBindings(authoredManifest, target.applicationId, encryptedCode, artifact?.entrypoint as string | undefined)
     };
   }));
@@ -90,12 +91,15 @@ export async function runArtifactPinAttest(
   const oidcProvenance = artifactProvenanceFromOidcToken(token);
   const results: Array<{ applicationId: string; artifactVersionId: string }> = [];
 
-  for (const { target, bindings } of preparedTargets) {
+  for (const { target, authoredManifest, bindings } of preparedTargets) {
     const body: JsonRecord = bindings.kind === "registered-source"
       ? {
           domain: "proof.liskov.github-source-artifact.v1",
           applicationId: target.applicationId,
           manifestPath: target.authoredManifestPath,
+          // The workflow publish route compares this document with the one
+          // the same workflow later publishes (BKLG-20261217-gwwk).
+          document: authoredManifest,
           scriptCid,
           bundleDigest: canonicalSha256(bundleDigest),
           ...(encryptedCode === undefined ? {} : { encryptedCode })

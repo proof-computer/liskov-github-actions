@@ -20211,17 +20211,21 @@ async function runArtifactPinAttest(inputs, dependencies) {
     );
     return {
       target,
+      authoredManifest,
       bindings: artifactPinBindings(authoredManifest, target.applicationId, encryptedCode, artifact?.entrypoint)
     };
   }));
   const token = await dependencies.getIdToken(inputs.audience);
   const oidcProvenance = artifactProvenanceFromOidcToken(token);
   const results = [];
-  for (const { target, bindings } of preparedTargets) {
+  for (const { target, authoredManifest, bindings } of preparedTargets) {
     const body = bindings.kind === "registered-source" ? {
       domain: "proof.liskov.github-source-artifact.v1",
       applicationId: target.applicationId,
       manifestPath: target.authoredManifestPath,
+      // The workflow publish route compares this document with the one
+      // the same workflow later publishes (BKLG-20261217-gwwk).
+      document: authoredManifest,
       scriptCid,
       bundleDigest: canonicalSha256(bundleDigest),
       ...encryptedCode === void 0 ? {} : { encryptedCode }

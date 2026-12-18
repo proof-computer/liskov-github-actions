@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **`policy-publish` dry-runs, then publishes, a workflow's own source release**
+  (BKLG-20261217-gwwk, ADR-0333). The step reads the checkout document, refuses
+  locally when it is not a source release for the named application, and posts
+  twice to `POST /api/applications/{id}/policy-versions/github` with a fresh
+  GitHub OIDC token each time. The second post carries the dry run's
+  `expectedActivePointerVersion`. Do not tag this until the deployed server
+  contains that route and records a bundle's source document
+  (BKLG-20261217-7akx).
+
+- **`artifact-pin-attest` sends the authored document** on
+  `proof.liskov.github-source-artifact.v1`, so a bundle build can be published
+  by its workflow. The V4 pin body is unchanged.
+
 ## v2.5.0
 
 - **The vendored policy-client bundle publishes V6.** It registers V6

@@ -77,6 +77,7 @@ test("multi-target attestation binds each exact V4 manifest and carries allowlis
       assert.equal(body.bundleDigest, `sha256:${bundleSha256}`);
       assert.match(String(body.authoredDigest), /^[0-9a-f]{64}$/u);
       assert.match(String(body.releaseIntentDigest), /^[0-9a-f]{64}$/u);
+      assert.equal("document" in body, false);
       assert.deepEqual(body.diagnostics, {
         devtools: { enabled: true, injected: true, uploadMode: "direct" },
         artifact: {
@@ -195,6 +196,7 @@ test("one attestation run keeps V4 bytes and emits the distinct V5 source domain
     });
 
     assert.equal(posts[0]?.domain, "proof.slipway.github-artifact-pin.v1");
+    assert.equal("document" in posts[0]!, false);
     assert.match(String(posts[0]?.authoredDigest), /^[0-9a-f]{64}$/u);
     assert.match(String(posts[0]?.releaseIntentDigest), /^[0-9a-f]{64}$/u);
     assert.equal(posts[1]?.domain, "proof.liskov.github-source-artifact.v1");
@@ -202,6 +204,7 @@ test("one attestation run keeps V4 bytes and emits the distinct V5 source domain
       domain: "proof.liskov.github-source-artifact.v1",
       applicationId: "diagnostic-v5",
       manifestPath: ".liskov/diagnostic-v5.json",
+      document: v5Manifest("diagnostic-v5"),
       scriptCid: "ipfs://QmExactDiagnosticArtifact",
       bundleDigest: `sha256:${bundleSha256}`
     });
