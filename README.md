@@ -307,12 +307,17 @@ token is masked and is never written to the log or the step summary.
 A merge to a bound ref then becomes a production release. Branch protection
 on that ref is the release gate.
 
-The build job is in the same workflow. Checkout the built commit, then pass
-that job's artifact digest: `cargo-runtime-image.yml` output `artifact-digest`,
-or `acurast-app.yml` output `digest`.
+The build job is in the same workflow. `cargo-runtime-image.yml` declares
+`attestations: write`, and GitHub requires the caller to grant every
+permission a reusable workflow declares, so the example grants it on the
+workflow. The publish job keeps `id-token: write` and `contents: read`.
+Checkout the built commit, then pass that job's artifact digest:
+`cargo-runtime-image.yml` output `artifact-digest`, or `acurast-app.yml`
+output `digest`.
 
 ```yaml
 permissions:
+  attestations: write
   id-token: write
   contents: read
 
@@ -348,7 +353,8 @@ jobs:
 ```
 
 For an `acurast-app.yml` build, pass `needs.build.outputs.digest` as
-`artifact-digest` instead.
+`artifact-digest`. That workflow has no `source-commit` output, so check out
+`${{ github.sha }}` instead of `needs.build.outputs.source-commit`.
 
 ## Versioning
 
